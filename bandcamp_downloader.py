@@ -4,6 +4,7 @@ Bandcamp-Downloader
 Lädt Tracks/Alben von Bandcamp in Originalqualität (FLAC > WAV > ALAC > MP3).
 Enthält Kernlogik, Tag-Einbetten (mutagen) und tkinter-GUI.
 """
+import ctypes
 import html as html_mod
 import json
 import os
@@ -413,6 +414,7 @@ class App(tk.Tk):
         self.title("Bandcamp Downloader")
         self.geometry("560x240")
         self.resizable(False, False)
+        self._use_dark_titlebar()
         cfg = load_config()
         default_dir = os.path.join(os.path.expanduser("~"), "Downloads", "Bandcamp")
         self.dest_dir = tk.StringVar(value=cfg.get("dest_dir", default_dir))
@@ -457,6 +459,27 @@ class App(tk.Tk):
         if d:
             self.dest_dir.set(d)
             save_config({"dest_dir": d})
+
+    def _use_dark_titlebar(self):
+        """Stellt die Titelleiste unter Windows 10/11 auf dunkel um (DWM)."""
+        if not sys.platform.startswith("win"):
+            return
+        try:
+            # Fenster erst realisieren, sonst ignoriert DWM den Aufruf
+            self.update()
+            hwnd = ctypes.windll.user32.GetParent(self.winfo_id())
+            value = ctypes.c_int(1)
+            # Attribut 20: Windows 11; Fallback 19: ältere Windows-10-Builds
+            for attr in (20, 19):
+                try:
+                    result = ctypes.windll.dwmapi.DwmSetWindowAttribute(
+                        hwnd, attr, ctypes.byref(value), ctypes.sizeof(value))
+                    if result == 0:
+                        break
+                except OSError:
+                    continue
+        except Exception:
+            pass
 
     def set_status(self, text, busy=True):
         self.status.config(text=text, foreground="#9a9a9a" if not busy else self._accent)
