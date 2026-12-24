@@ -108,7 +108,7 @@ def get_download_urls(session, free_download_url):
     """Liefert {enc: url} für alle angebotenen Downloads."""
     page = html_mod.unescape(session.get(free_download_url, timeout=30).text)
     urls = {}
-    for u in re.findall(r'"url":"(https://[a-z0-9.]+\.bandcamp\.com/download/track\?[^"]+)"', page):
+    for u in re.findall(r'"url":"(https://[a-z0-9.]+\.bandcamp\.com/download/(?:track|album)\?[^"]+)"', page):
         enc = parse_qs(urlparse(u).query).get("enc", [""])[0].lower()
         if enc and enc not in urls:
             urls[enc] = u
@@ -140,15 +140,20 @@ def fetch_audio(session, url, progress_cb=None, dest_path=None, chunk=256 * 1024
     r = session.get(url, stream=True, timeout=60)
     if not _is_audio(r):
         r.close()
-        stat_url = url.replace("/download/track", "/statdownload/track")
+        stat_url = re.sub(r'/download/(track|album)', r'/statdownload/\1', url)
         r2 = session.get(stat_url, timeout=60)
         if r2.status_code != 200:
             raise BandcampError("Download fehlgeschlagen (HTTP %d)." % r2.status_code)
         body = r2.text.strip()
         body = re.sub(r'^var\s+_statDL_result\s*=\s*', '', body).rstrip().rstrip(';')
-        try:
-            j = json.loads(body)
-        except json.JSONDecodeError:
+        j = None
+        for candidate in (body, body.strip('{}"')):
+            try:
+                j = json.loads(candidate)
+                break
+            except json.JSONDecodeError:
+                continue
+        if not isinstance(j, dict):
             raise BandcampError("Statdownload-Antwort nicht lesbar.")
         retry = j.get("retry_url")
         if not retry:
@@ -283,10 +288,15 @@ def stream_url_for_track(session, track_url):
         if urls:
             fmt, dl_url = pick_format(urls)
             return dl_url, fmt, info
-    # Fallback: Streaming-URL aus trackinfo
-    cur = info.get("current", {})
-    files = cur.get("file", {}) or {}
-    for k in ("mp3-320", "mp3-v0", "aac", "aac-hi", "mp3-128"):
+    # Fallback: Streaming-URL aus trackinfo. Seit dem Bandcamp-Redesign steht
+    # 'file' nicht mehr in info['current'], sondern in info['trackinfo'][0].
+    files = {}
+    trackinfo = info.get("trackinfo") or []
+    if trackinfo and isinstance(trackinfo[0], dict):
+        files = trackinfo[0].get("file", {}) or {}
+    if not files:
+        files = (info.get("current", {}) or {}).get("file", {}) or {}
+    for k in FORMAT_PREFERENCE + ["aac", "aac-hi"]:
         if k in files:
             return files[k], k, info
     return None, None, info
@@ -347,8 +357,13 @@ def get_album_track_urls(session, album_url):
     base = re.sub(r'/album/[^/]*.*$', '', album_url).rstrip('/')
     urls = []
     for t in tracks:
+        # Titel-Link ist der zuverlässige Pfad; /track/<id> liefert seit
+        # dem Redesign teils 404.
+        link = t.get("title_link") or ""
         tid = t.get("track_id")
-        if tid:
+        if link:
+            urls.append(base + link)
+        elif tid:
             urls.append("%s/track/%s" % (base, tid))
     if not urls:
         raise BandcampError("Keine Track-IDs gefunden.")
@@ -502,7 +517,11 @@ def main():
         urls = get_album_track_urls(s, sys.argv[1]) if is_album_url(sys.argv[1]) else [sys.argv[1]]
         for u in urls:
             p = download_track(s, u, dest)
-            print("OK:", p)
+            # Console kann Emojis (cp1252) nicht ausgeben -> nicht abbrechen
+            try:
+                print("OK:", p)
+            except UnicodeEncodeError:
+                print("OK:", p.encode(sys.stdout.encoding, "replace").decode(sys.stdout.encoding))
     else:
         App().mainloop()
 
