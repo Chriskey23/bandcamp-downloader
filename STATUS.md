@@ -27,5 +27,15 @@
 - Getestet: Paid-Track (mp3-128, 4,52 MB) ✓, Gratis-Album mit 22 Tracks ✓, Tags + APIC-Cover via mutagen verifiziert ✓.
 - `_debug_stat.py` und `_probe.py` (temporäre Debug-Skripte) gelöscht.
 
+## Übergabe-Workflow (Kontextverwaltung)
+- STATUS.md ist die einzige Quelle für Projektstand und Konventionen. Jede Agent-Session beginnt mit dem Lesen dieser Datei.
+- Wenn der Kontext einer Session sich dem Limit nähert oder die Session verwirrt wirkt: Neue Session im selben Projekt erstellen, deren Erst-Prompt auf diese Datei verweist (Inhalt übernehmen), alte Session löschen.
+- Nach jedem Arbeitsabschluss: STATUS.md aktualisieren (Commit lokal, Push nur auf Nachfrage).
+- Technical Notes:
+  - PowerShell 5.1: keine komplexen Inline-`python -c`-Kommandos (ParserError); Skriptdatei schreiben. `.ps1`-Dateien ohne UTF-8-BOM werden als ANSI gelesen → ASCII-only oder BOM verwenden.
+  - `git credential fill` über PowerShell-Pipe funktioniert nicht; stattdessen Temp-Datei mit `protocol=https\r\nhost=github.com\r\n\r\n` schreiben und per `cmd /c "git credential fill < datei"` lesen (Token steht in `password=`-Zeile).
+  - GitHub-API-Uploads: POST `/releases` mit Bearer-Token, Asset via `upload_url` (Platzhalter abschneiden) + `Content-Type: application/octet-stream`.
+  - EXE-Build: `python -m PyInstaller --noconfirm bandcamp-downloader.spec` (~18 MB, ~20 s).
+
 ## Offene Punkte
 - Keine.
