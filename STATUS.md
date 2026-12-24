@@ -15,9 +15,20 @@
 - Download-Ordner: `Downloads\Bandcamp` (Konstante `DOWNLOAD_DIR`), Format-Präferenz flac > wav > alac > mp3-v0 > mp3-320 > mp3-128.
 
 ## Letzter Commit
-- Version `1.1.0` eingeführt (`__version__` in `bandcamp_downloader.py`, im Fenstertitel angezeigt), GitHub-Release `v1.1.0` mit EXE-Asset.
+- Album-Download im höchstmöglichen Format (FLAC statt nur MP3-128) umgesetzt und getestet (siehe „Erledigt 2026-12-24 – FLAC-Album-Download“).
 
-## Erledigt (2026-12-24)
+## Erledigt (2026-12-24) – FLAC-Album-Download
+- **Neues Feature:** Album-Downloads kommen jetzt als ZIP-Archive vom freeDownloadPage und werden ENTSCHEt entpackt – jedes Land im höchstmöglichen Format (FLAC > WAV > ALAC > MP3), nicht mehr nur MP3-128.
+- `download_album()` (neu): lädt ZIP, entpackt alle Audio-Dateien (`AUDIO_EXTS`), extrahiert `cover.jpg` als Artwork, taggt jeden Track via `embed_tags()` (inkl. Tracknummer), räumt ZIP + Cover auf.
+- `parse_track_filename()` (neu): zerlegt `"Künstler - Album - NN Titel"` in `(Titel, Tracknummer)`; gieriger Regex findet den LETZTEN `" - NN"`-Trenner (Albumnamen können Bindestriche enthalten), En-Dash/Bindestrich nach der Nummer optional (Bandcamp nutzt `01 Titel` ohne Strich).
+- `_is_audio()`: `application/zip` als gültiger Content-Type ergänzt.
+- `embed_tags()`: Tracknummer-Support für MP3 (TRCK), FLAC (tracknumber), M4A (trkn).
+- GUI (`_work`) und CLI nutzen `download_album()` mit Fortschritts-Callback; Statusmeldung zeigt Format an.
+- Fortschrittsanzeige fix: Dezimal-MB (`%.1f/%.1f`) statt Ganzzahl (kleine Dateien zeigten sonst „0/0 MB“); Fallback „X MB geladen“ wenn Content-Length fehlt.
+- E2E-Test ✓: `https://bandcamp.bandcamp.com/album/you-re-getting-warm` → 1 FLAC (16-bit/44,1 kHz), Tags korrekt (Titel/Track/Artist/Album), Cover eingebettet ✓.
+- **Nicht getestet:** Multi-Track-Album (Schema identisch, sollte funktionieren); kein EXE-Release für dieses Feature gebaut.
+
+## Erledigt (2026-12-24) – Redesign-Fixes
 - Downloader-Fixes für das Bandcamp-Redesign in `bandcamp_downloader.py`:
   - `stream_url_for_track`: liest Stream-URLs primär aus `info['trackinfo'][0]['file']` (der `current`-Block enthält kein `file`-Feld mehr); Fallback auf `current.file` für Abwärtskompatibilität.
   - `get_download_urls`: Regex auf `download/(?:track|album)\?` erweitert (freeDownloadPage liefert jetzt `download/album?`).
@@ -38,4 +49,5 @@
   - EXE-Build: `python -m PyInstaller --noconfirm bandcamp-downloader.spec` (~18 MB, ~20 s).
 
 ## Offene Punkte
-- Keine.
+- EXE neu bauen + GitHub-Release (z. B. v1.2.0) für das FLAC-Feature, sobald der Nutzer es möchte (nicht automatisch).
+- Kein Push automatisch – `d1d637d` (Übergabe-Workflow) und der FLAC-Commit sind lokal.

@@ -10,8 +10,10 @@ import json
 import os
 import re
 import sys
+import shutil
 import threading
 import tkinter as tk
+import zipfile
 from tkinter import messagebox, ttk
 from urllib.parse import urlparse, parse_qs, quote
 
@@ -129,8 +131,13 @@ def pick_format(download_urls):
 
 
 def _is_audio(resp):
+    """Prüft, ob die Antwort eine audiostreamable Antwort ist.
+
+    Achtung: freeDownloadPage liefert Album-ZIP-Archive mit Content-Type
+    application/zip – die sind für den Album-Download genauso gültig."""
     ct = resp.headers.get("Content-Type", "")
-    return resp.status_code == 200 and (ct.startswith("audio") or "octet-stream" in ct)
+    return resp.status_code == 200 and (
+        ct.startswith("audio") or "octet-stream" in ct or "application/zip" in ct)
 
 
 def fetch_audio(session, url, progress_cb=None, dest_path=None, chunk=256 * 1024):
@@ -249,6 +256,8 @@ def embed_tags(path, meta, cover_path):
             tags.add(TIT2(encoding=3, text=[meta["title"]]))
             tags.add(TPE1(encoding=3, text=[meta["artist"]]))
             tags.add(TALB(encoding=3, text=[meta["album"]]))
+            if meta.get("tracknum"):
+                tags.add(TRCK(encoding=3, text=[str(meta["tracknum"])]))
             if with_cover:
                 tags.add(APIC(encoding=3, mime="image/jpeg", type=3, desc="Cover", data=with_cover))
             tags.save(path, v2_version=3)
@@ -257,6 +266,8 @@ def embed_tags(path, meta, cover_path):
             f["title"] = meta["title"]
             f["artist"] = meta["artist"]
             f["album"] = meta["album"]
+            if meta.get("tracknum"):
+                f["tracknumber"] = str(meta["tracknum"])
             if with_cover and not f.pictures:
                 pic = Picture()
                 pic.type = 3
@@ -270,6 +281,8 @@ def embed_tags(path, meta, cover_path):
             m["\xa9nam"] = meta["title"]
             m["\xa9ART"] = meta["artist"]
             m["\xa9alb"] = meta["album"]
+            if meta.get("tracknum"):
+                m["trkn"] = [(meta["tracknum"], 0)]
             if with_cover:
                 m["covr"] = [MP4Cover(with_cover, imageformat=MP4Cover.FORMAT_JPEG)]
             m.save()
@@ -376,6 +389,96 @@ def is_album_url(url):
     return "/album/" in urlparse(url).path
 
 
+# ---------------------------- Album-ZIP-Download ----------------------------
+
+AUDIO_EXTS = (".flac", ".wav", ".alac", ".m4a", ".mp4", ".mp3")
+
+
+def parse_track_filename(stem):
+    """Zerlegt "bandcamp - Album - 01 Titel" bzw. "01 - Titel" in (Titel, Tracknummer)."""
+    s = stem.strip()
+    low = s.lower()
+    prefix = "bandcamp - "
+    if low.startswith(prefix):
+        s = s[len(prefix):]
+    # Gierig: der letzte " - NN"-Trenner separiert Track von Titel; Bandcamp nutzt "Album - NN Titel" (ohne Strich)
+    m = re.match(r"^(.*) - (\d{1,3})\s*[\u2013-]?\s*(.*)$", s)
+    if m:
+        try:
+            return m.group(3).strip(), int(m.group(2))
+        except (IndexError, ValueError):
+            pass
+    m = re.match(r"^(\d{1,3})\s*[-\u2013]\s*(.*)$", s)
+    if m:
+        try:
+            return m.group(2).strip(), int(m.group(1))
+        except (IndexError, ValueError):
+            pass
+    return s, None
+
+
+def download_album(session, album_url, dest_dir, progress_cb=None):
+    """Lädt ein komplettes Album als ZIP und entpackt alle Tracks.
+
+    freeDownloadPage liefert ein ZIP mit allen Tracks im gewählten Format
+    (bevorzugt FLAC) – deutlich höhere Qualität als die MP3-128-Streaming-URLs.
+    Das ZIP enthält zusätzlich cover.jpg, das als Artwork eingebettet wird."""
+    info, final_url = get_trackinfo(session, album_url)
+    free_url = get_free_download_url(session, final_url)
+    if not free_url:
+        raise BandcampError("Keine Download-Seite für dieses Album gefunden.")
+    urls = get_download_urls(session, free_url)
+    if not urls:
+        raise BandcampError("Keine Download-Formate gefunden.")
+    fmt, dl_url = pick_format(urls)
+
+    album_name = info.get("_album_name") or ""
+    zip_path = os.path.join(dest_dir, sanitize(album_name or "album") + ".zip")
+    fetch_audio(session, dl_url, progress_cb=progress_cb, dest_path=zip_path)
+
+    audio_files = []
+    cover_path = None
+    with zipfile.ZipFile(zip_path) as zf:
+        for name in zf.namelist():
+            if name.endswith("/"):
+                continue
+            base = os.path.basename(name)
+            if not base or base.startswith("."):
+                continue
+            ext = os.path.splitext(base)[1].lower()
+            if ext in (".jpg", ".jpeg"):
+                target = os.path.join(dest_dir, base)
+                cover_path = target
+            elif ext in AUDIO_EXTS:
+                target = os.path.join(dest_dir, base)
+                audio_files.append(target)
+            else:
+                continue  # z. B. instructions.mp3.memfrob überspringen
+            if os.path.exists(target):
+                os.remove(target)
+            with zf.open(name) as src, open(target, "wb") as dst:
+                shutil.copyfileobj(src, dst)
+
+    artist = info.get("artist") or ""
+    for audio_path in sorted(audio_files):
+        stem = os.path.splitext(os.path.basename(audio_path))[0]
+        title, tracknum = parse_track_filename(stem)
+        meta = {"artist": artist, "album": album_name, "title": title,
+                "tracknum": tracknum}
+        embed_tags(audio_path, meta, cover_path)
+
+    if cover_path and os.path.exists(cover_path):
+        try:
+            os.remove(cover_path)
+        except OSError:
+            pass
+    try:
+        os.remove(zip_path)
+    except OSError:
+        pass
+    return len(audio_files), fmt
+
+
 # ---------------------------- GUI ----------------------------
 
 # Fester Zielordner: Songs landen automatisch in Downloads\Bandcamp
@@ -479,18 +582,17 @@ class App(tk.Tk):
             pct = done * 100 // total
             self.after(0, lambda: self.progress.config(value=pct))
             self.after(0, lambda: self.set_status("Lade... %d%% (%.1f MB)" % (pct, done / 1e6)))
+        else:
+            # Gesamtgröße unbekannt (Content-Length fehlt) -> nur geladene MB zeigen
+            self.after(0, lambda: self.set_status("Lade... %.1f MB geladen" % (done / 1e6)))
 
     def _work(self, url, dest):
         session = make_session()
         try:
             if is_album_url(url):
-                self.after(0, lambda: self.set_status("Album erkannt, lade Trackliste..."))
-                track_urls = get_album_track_urls(session, url)
-                n = len(track_urls)
-                for i, tu in enumerate(track_urls, 1):
-                    self.after(0, lambda i=i: self.set_status("Track %d/%d..." % (i, n)))
-                    download_track(session, tu, dest, progress_cb=self._progress_cb)
-                self.after(0, lambda: self._done("Fertig: %d Tracks." % n))
+                self.after(0, lambda: self.set_status("Album erkannt, lade ZIP..."))
+                n, fmt = download_album(session, url, dest, progress_cb=self._progress_cb)
+                self.after(0, lambda: self._done("Fertig: %d Tracks (%s)." % (n, fmt.upper())))
             else:
                 download_track(session, url, dest, progress_cb=self._progress_cb)
                 self.after(0, lambda: self._done("Fertig!"))
@@ -516,9 +618,23 @@ def main():
             os.path.expanduser("~"), "Downloads", "Bandcamp")
         os.makedirs(dest, exist_ok=True)
         s = make_session()
-        urls = get_album_track_urls(s, sys.argv[1]) if is_album_url(sys.argv[1]) else [sys.argv[1]]
-        for u in urls:
-            p = download_track(s, u, dest)
+        if is_album_url(sys.argv[1]):
+            # Album als ZIP laden: alle Tracks in höchstem Format (FLAC > MP3)
+            def _album_cb(done, total):
+                # Console kann Emojis (cp1252) nicht ausgeben -> nicht abbrechen
+                if total and total > 0:
+                    line = "Album: %.1f/%.1f MB" % (done / 1e6, total / 1e6)
+                else:
+                    # Gesamtgröße unbekannt (Content-Length fehlt) -> nur geladene MB zeigen
+                    line = "Album: %.1f MB geladen" % (done / 1e6)
+                try:
+                    print(line)
+                except UnicodeEncodeError:
+                    pass
+            n, fmt = download_album(s, sys.argv[1], dest, progress_cb=_album_cb)
+            print('OK: Album "%s" – %d Tracks (%s)' % (os.path.basename(dest), n, fmt.upper()))
+        else:
+            p = download_track(s, sys.argv[1], dest)
             # Console kann Emojis (cp1252) nicht ausgeben -> nicht abbrechen
             try:
                 print("OK:", p)
