@@ -23,6 +23,7 @@ exe = EXE(
     a.datas,
     [],
     name='bandcamp-downloader',
+    icon='bandcamp.ico',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
