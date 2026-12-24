@@ -15,7 +15,7 @@
 - Download-Ordner: `Downloads\Bandcamp` (Konstante `DOWNLOAD_DIR`), Format-Präferenz flac > wav > alac > mp3-v0 > mp3-320 > mp3-128.
 
 ## Letzter Commit
-- Album-Download im höchstmöglichen Format (FLAC statt nur MP3-128) umgesetzt und getestet (siehe „Erledigt 2026-12-24 – FLAC-Album-Download“).
+- Version auf 1.2.0 bump, EXE neu gebaut, GitHub-Release v1.2.0 erstellt (EXE-Asset), alles gepusht (siehe „Erledigt 2026-12-24 – Release v1.2.0“).
 
 ## Erledigt (2026-12-24) – FLAC-Album-Download
 - **Neues Feature:** Album-Downloads kommen jetzt als ZIP-Archive vom freeDownloadPage und werden ENTSCHEt entpackt – jedes Land im höchstmöglichen Format (FLAC > WAV > ALAC > MP3), nicht mehr nur MP3-128.
@@ -48,6 +48,12 @@
   - GitHub-API-Uploads: POST `/releases` mit Bearer-Token, Asset via `upload_url` (Platzhalter abschneiden) + `Content-Type: application/octet-stream`.
   - EXE-Build: `python -m PyInstaller --noconfirm bandcamp-downloader.spec` (~18 MB, ~20 s).
 
+## Erledigt (2026-12-24) – Release v1.2.0
+- `__version__` auf 1.2.0 bump.
+- EXE neu gebaut (`dist\bandcamp-downloader.exe`, ~17 MB) und per CLI-Test verifiziert (Album → 1 FLAC, Tags/Format korrekt).
+- GitHub-Release **v1.2.0** erstellt (Tag `v1.2.0`), EXE als Asset hochgeladen.
+- Alle lokalen Commits (`d1d637d` Übergabe-Workflow, FLAC-Feature, Release-Commits) auf `origin/main` gepusht.
+
 ## Offene Punkte
-- EXE neu bauen + GitHub-Release (z. B. v1.2.0) für das FLAC-Feature, sobald der Nutzer es möchte (nicht automatisch).
-- Kein Push automatisch – `d1d637d` (Übergabe-Workflow) und der FLAC-Commit sind lokal.
+- Keine. Arbeitsverzeichnis sauber, Release online, alles gepusht.
+- **Nicht getestet:** Multi-Track-Album (Schema identisch zum getesteten 1-Track-Album, sollte funktionieren).

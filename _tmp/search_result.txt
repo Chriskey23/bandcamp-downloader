@@ -1,0 +1,18 @@
+stream_redirect 0
+statdownload 0
+download? 0
+/download 1
+   ...      "]}]},"\n      \n      ",{type:"capture",to:"tumblr_caption_html",nodelist:[{type:"ef",blocks:[{type:"ncondition",expression:"download_pref == 1 ",attachment:[{type:"translate",nodelist:["Listen/download"]}]},{type:"ncondition",expression:"download_pref == 2 ",attachment:[{type:"translate",nodelist:["Listen/purchase"]}]},{type:"else_ncondition",attachment:[{type:"translate",nodelist:["Listen to"]}]}]},': <a href="',{type:"variable",name:"li
+dload 0
+track_download 0
+encodings_id 4
+   ...ck":"standalonetrack");let a=0,o=0;if("albumtrack"==i.tralbumMembershipType()){o=(c=n.embed_info.mplayerdata_album.data.tracks).length;for(var s=0;s<c.length;s++)(c[s].duration&&c[s].duration>0||c[s].encodings_id)&&a++}else{o=t.trackinfo.length;for(s=0;s<t.trackinfo.length;s++)(t.trackinfo[s].duration&&t.trackinfo[s].duration>0||t.trackinfo[s].encodings_id)&&a++}i.userSelectableTracks=ko.observable(a>1),i.heightEstimate=function(e){const t=Math.m
+   ...;s<c.length;s++)(c[s].duration&&c[s].duration>0||c[s].encodings_id)&&a++}else{o=t.trackinfo.length;for(s=0;s<t.trackinfo.length;s++)(t.trackinfo[s].duration&&t.trackinfo[s].duration>0||t.trackinfo[s].encodings_id)&&a++}i.userSelectableTracks=ko.observable(a>1),i.heightEstimate=function(e){const t=Math.min(e,15);return t>2?530+30*(t-2):530},i.PREVIEW_MAX_HEIGHT=Math.min(950,i.heightEstimate(o)),i.PREVIEW_MAX_WIDTH=400,i.DEFAULT_HORIZ_WIDTH_SINGLE_
+   ...ackinfo&&t.trackinfo.length>15);function r(e,t){const n=this;n.parentVM=t;const i="track_num"in e;n.title=e.title,n.track_id=e.id,n.track_number=i&&e.track_num?e.track_num:e.tracknum,n.has_audio=!!(e.encodings_id||e.duration&&e.duration>0),n.isChecked=ko.observable(i?n.has_audio:n.has_audio&&e.default_albumtrack),n.preorder=e.album_preorder;let a=!1;a=i?e.album_preorder?e.streaming&&!e.unreleased_track:e.streaming:e.album_preorder?e.track_streami
+   ...nfo[0].id;var c=n.embed_info.mplayerdata_album.data.tracks;for(s=0;s<c.length;s++)c[s].default_albumtrack=l===c[s].id,c[s].album_preorder=o,e.push(new r(c[s],i)),(c[s].duration&&c[s].duration>0||c[s].encodings_id)&&a++}else for(s=0;s<t.trackinfo.length;s++)e.push(new r(t.trackinfo[s],i)),t.trackinfo[s].album_preorder&&!i.isPreorder()&&i.isPreorder(!0);i.tracks(e)}i.fillPermittedDomains=function(e,t){const n=[],a=[];for(var o=0;e&&o<e.length;o++)n
+downloadUrl 0
+download_url 2
+   ...e("#fan_email").serialize(),a=r.panel.closest(".ui-dialog-content"),o=(new Date).getTime();e.post("/email_download",i).done((function(i){if(Trackpipe.showXHRError(i))return;const a=function(){i.ok&&i.download_url?window.location=i.download_url:i.ok?(e("#download-panel-busy").hide(),e("#download-panel-complete").show().find(".msg").html(t)):(i.errors&&Log.debug("response.errors",i.errors),e("#download-panel-busy").hide(),e("#download-panel-complet
+   ....panel.closest(".ui-dialog-content"),o=(new Date).getTime();e.post("/email_download",i).done((function(i){if(Trackpipe.showXHRError(i))return;const a=function(){i.ok&&i.download_url?window.location=i.download_url:i.ok?(e("#download-panel-busy").hide(),e("#download-panel-complete").show().find(".msg").html(t)):(i.errors&&Log.debug("response.errors",i.errors),e("#download-panel-busy").hide(),e("#download-panel-complete").show().find(".msg").html(n)
+paymentUrl 0
+album_download 0
