@@ -6,15 +6,13 @@ Ein unkomplizierter Downloader für Musik von **Bandcamp** – mit einfacher GUI
 
 ## ✨ Funktionen
 
-- **Einfache GUI** auf Basis von tkinter: Bandcamp-Link einfügen, Ordner wählen, auf *Download* klicken – fertig.
+- **Einfache GUI** auf Basis von tkinter: Bandcamp-Link einfügen, auf *Download* klicken – fertig.
 - **Originalqualität**: Die Downloads laufen über die `freeDownloadPage` / `statdownload`-Workflow-Adressen von Bandcamp und laden die Dateien in der von Bandcamp bereitgestellten Originalqualität.
 - **Intelligente Format-Präferenz**: Das Skript wählt automatisch das beste verfügbare Format in dieser Reihenfolge:
   `FLAC > WAV > ALAC > MP3-V0 > MP3-320 > MP3-128`
 - **Album-Support**: Sowohl einzelne Tracks als auch ganze Alben werden unterstützt – beim Album-Link werden alle Tracks automatisch nacheinander geladen.
 - **Metadaten & Cover**: Über [mutagen](https://github.com/quodlibet/mutagen) werden Titel-, Interpret- und Album-Informationen sowie das **Cover-Artwork (APIC)** direkt in die Audiodateien eingebettet – bei MP3 als ID3-Tag, bei FLAC als Vorbis-Picture, bei M4A als `covr`-Atom.
-- **Wählbarer Download-Ordner**: Der Zielordner kann jederzeit über die GUI geändert werden und wird persistent in der Konfigurationsdatei gespeichert:
-  `%APPDATA%\bandcamp-downloader\config.json`
-  (Standard-Ziel: `Downloads\Bandcamp`)
+- **Automatischer Download-Ordner**: Songs werden ohne weitere Klicks direkt in `Downloads\Bandcamp` gespeichert – der Ordner wird beim ersten Download automatisch angelegt.
 
 ## 🚀 Verwendung
 

@@ -12,7 +12,7 @@ import re
 import sys
 import threading
 import tkinter as tk
-from tkinter import filedialog, messagebox, ttk
+from tkinter import messagebox, ttk
 from urllib.parse import urlparse, parse_qs, quote
 
 import requests
@@ -361,28 +361,8 @@ def is_album_url(url):
 
 # ---------------------------- GUI ----------------------------
 
-def config_path():
-    base = os.environ.get("APPDATA") or os.path.expanduser("~")
-    d = os.path.join(base, "bandcamp-downloader")
-    if not os.path.isdir(d):
-        os.makedirs(d)
-    return os.path.join(d, "config.json")
-
-
-def load_config():
-    try:
-        with open(config_path(), encoding="utf-8") as f:
-            return json.load(f)
-    except Exception:
-        return {}
-
-
-def save_config(cfg):
-    try:
-        with open(config_path(), "w", encoding="utf-8") as f:
-            json.dump(cfg, f)
-    except Exception:
-        pass
+# Fester Zielordner: Songs landen automatisch in Downloads\Bandcamp
+DOWNLOAD_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Bandcamp")
 
 
 class App(tk.Tk):
@@ -412,12 +392,9 @@ class App(tk.Tk):
                         troughcolor=self._bg2)
         self.configure(bg=self._bg)
         self.title("Bandcamp Downloader")
-        self.geometry("560x240")
+        self.geometry("560x200")
         self.resizable(False, False)
         self._use_dark_titlebar()
-        cfg = load_config()
-        default_dir = os.path.join(os.path.expanduser("~"), "Downloads", "Bandcamp")
-        self.dest_dir = tk.StringVar(value=cfg.get("dest_dir", default_dir))
         self.url_var = tk.StringVar()
         self.busy = False
 
@@ -432,33 +409,12 @@ class App(tk.Tk):
         ent.focus_set()
         ttk.Button(row, text="Download", command=self.start).pack(side="left", padx=(8, 0))
 
-        row2 = ttk.Frame(frm)
-        row2.pack(fill="x", pady=(0, 8))
-        ttk.Label(row2, textvariable=self.dest_var_text()).pack(side="left")
-        ttk.Button(row2, text="Ordner wählen...", command=self.choose_dir).pack(side="right")
-
         self.progress = ttk.Progressbar(frm, mode="determinate", maximum=100)
         self.progress.pack(fill="x", pady=(4, 4))
         self.status = ttk.Label(frm, text="Bereit.", foreground="#9a9a9a")
         self.status.pack(anchor="w")
 
         self.bind("<Return>", lambda e: self.start())
-
-    def dest_var_text(self):
-        class _V:
-            def __init__(self, outer):
-                self.outer = outer
-
-            def __str__(self):
-                return "Ziel: %s" % self.outer.dest_dir.get()
-        self._dv = _V(self)
-        return self._dv
-
-    def choose_dir(self):
-        d = filedialog.askdirectory(initialdir=self.dest_dir.get() or os.path.expanduser("~"))
-        if d:
-            self.dest_dir.set(d)
-            save_config({"dest_dir": d})
 
     def _use_dark_titlebar(self):
         """Stellt die Titelleiste unter Windows 10/11 auf dunkel um (DWM)."""
@@ -494,7 +450,7 @@ class App(tk.Tk):
         if "bandcamp.com" not in url:
             if not url.startswith("http"):
                 url = "https://" + url
-        dest = self.dest_dir.get() or os.path.join(os.path.expanduser("~"), "Downloads", "Bandcamp")
+        dest = DOWNLOAD_DIR
         os.makedirs(dest, exist_ok=True)
         self.busy = True
         self.progress["value"] = 0
@@ -527,7 +483,7 @@ class App(tk.Tk):
     def _done(self, msg):
         self.busy = False
         self.progress["value"] = 100
-        self.set_status(msg + "  ->  " + self.dest_dir.get(), busy=False)
+        self.set_status(msg + "  ->  " + DOWNLOAD_DIR, busy=False)
 
     def _fail(self, msg):
         self.busy = False
