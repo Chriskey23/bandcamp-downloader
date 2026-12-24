@@ -6,6 +6,7 @@ Enthält Kernlogik, Tag-Einbetten (mutagen) und tkinter-GUI.
 """
 import ctypes
 import html as html_mod
+import io
 import json
 import os
 import re
@@ -26,6 +27,37 @@ try:
     MUTAGEN_OK = True
 except ImportError:
     MUTAGEN_OK = False
+
+# Pillow wird nur für die Cover-Vorschau in der GUI benötigt
+try:
+    from PIL import Image, ImageDraw, ImageFont, ImageTk
+    PIL_OK = True
+except ImportError:
+    ImageDraw = ImageFont = None
+    PIL_OK = False
+
+
+def _placeholder_cover_image(size=(200, 200)):
+    """Erzeugt ein Platzhalter-Bild (Notensymbol auf dunklem Grund).
+
+    So hat das Cover-Feld immer eine feste Pixelgroesse, unabhaengig
+    von den Text-Massen der tkinter-Labels (width/height zaehlen dort
+    sonst in Zeichen, nicht Pixel!).
+    """
+    img = Image.new("RGB", size, "#262b33")
+    draw = ImageDraw.Draw(img)
+    font = None
+    for fname in ("segoeui.ttf", "arial.ttf"):
+        try:
+            font = ImageFont.truetype(fname, 84)
+            break
+        except Exception:
+            continue
+    if font is None:
+        font = ImageFont.load_default()
+    draw.text((size[0] // 2, size[1] // 2), "\u266a", fill="#6b7681",
+              anchor="mm", font=font)
+    return img
 
 __version__ = "1.2.0"
 
@@ -203,22 +235,30 @@ def fetch_audio(session, url, progress_cb=None, dest_path=None, chunk=256 * 1024
     return None
 
 
-def download_cover(session, art_id, dest_dir):
-    """Cover von f4.bcbits.com/img/<art_id>_<größe>.jpg; Größen durchprobieren."""
+def fetch_cover_bytes(session, art_id, sizes=(1200, 638, 344, 161, 0)):
+    """Lädt das Cover-Bild (Bytes); probiert Größen von groß nach klein durch."""
     if not art_id:
         return None
-    for size in (1200, 638, 344, 161, 0):
+    for size in sizes:
         url = "https://f4.bcbits.com/img/a%s_%d.jpg" % (art_id, size)
         try:
             r = session.get(url, timeout=30)
         except requests.RequestException:
             continue
         if r.status_code == 200 and r.headers.get("Content-Type", "").startswith("image"):
-            path = os.path.join(dest_dir, "cover_%s.jpg" % art_id)
-            with open(path, "wb") as f:
-                f.write(r.content)
-            return path
+            return r.content
     return None
+
+
+def download_cover(session, art_id, dest_dir):
+    """Cover als JPG speichern; Größen durchprobieren (siehe fetch_cover_bytes)."""
+    data = fetch_cover_bytes(session, art_id)
+    if not data:
+        return None
+    path = os.path.join(dest_dir, "cover_%s.jpg" % art_id)
+    with open(path, "wb") as f:
+        f.write(data)
+    return path
 
 
 def track_meta(info):
@@ -488,11 +528,13 @@ DOWNLOAD_DIR = os.path.join(os.path.expanduser("~"), "Downloads", "Bandcamp")
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
-        # Dunkles Farbschema
-        self._bg = "#1e1e1e"
-        self._bg2 = "#2d2d30"
-        self._fg = "#e0e0e0"
-        self._accent = "#4ea1ff"
+        # Modernes dunkles Farbschema
+        self._bg = "#14161a"
+        self._bg2 = "#1f2329"
+        self._fg = "#f2f3f5"
+        self._fg_dim = "#9aa4ad"
+        self._accent = "#1da0c3"
+        self._accent_hover = "#28bce4"
         style = ttk.Style(self)
         try:
             style.theme_use("clam")
@@ -505,36 +547,87 @@ class App(tk.Tk):
         style.configure("TLabel", background=self._bg, foreground=self._fg)
         style.configure("TEntry", fieldbackground=self._bg2, foreground=self._fg,
                         insertcolor=self._fg, bordercolor=self._bg2)
-        style.configure("TButton", background=self._bg2, foreground=self._fg,
-                        bordercolor=self._bg)
-        style.map("TButton", background=[("active", "#3f3f46")])
         style.configure("Horizontal.TProgressbar", background=self._accent,
-                        troughcolor=self._bg2)
+                        troughcolor=self._bg2, bordercolor=self._bg)
         self.configure(bg=self._bg)
         self.title(f"Bandcamp Downloader {__version__}")
-        self.geometry("560x200")
-        self.resizable(False, False)
+        self.geometry("720x480")
+        self.minsize(620, 440)
         self._use_dark_titlebar()
         self.url_var = tk.StringVar()
         self.busy = False
+        self._cover_photo = None
+        self._previewed_url = None
+        self._preview_running = False
+        self._preview_timer = None
 
-        frm = ttk.Frame(self, padding=12)
+        frm = ttk.Frame(self, padding=16)
         frm.pack(fill="both", expand=True)
 
-        ttk.Label(frm, text="Bandcamp-Link (Track oder Album):").pack(anchor="w")
+        # Kopfbereich
+        head = ttk.Frame(frm)
+        head.pack(fill="x", pady=(0, 12))
+        ttk.Label(head, text="Bandcamp Downloader",
+                  font=("Segoe UI", 15, "bold")).pack(side="left")
+        ttk.Label(head, text="  v" + __version__,
+                  foreground=self._fg_dim).pack(side="left", pady=(7, 0))
+
+        # URL-Eingabe mit Download-Button
         row = ttk.Frame(frm)
-        row.pack(fill="x", pady=(2, 8))
-        ent = ttk.Entry(row, textvariable=self.url_var)
-        ent.pack(side="left", fill="x", expand=True)
-        ent.focus_set()
-        ttk.Button(row, text="Download", command=self.start).pack(side="left", padx=(8, 0))
+        row.pack(fill="x", pady=(0, 14))
+        self.entry = ttk.Entry(row, textvariable=self.url_var,
+                               font=("Segoe UI", 10))
+        self.entry.pack(side="left", fill="x", expand=True, ipady=5)
+        self.entry.focus_set()
+        self.dl_btn = tk.Button(row, text="  Download  ", command=self.start,
+                                bg=self._accent, fg="#ffffff",
+                                activebackground=self._accent_hover,
+                                activeforeground="#ffffff",
+                                relief="flat", bd=0, cursor="hand2",
+                                font=("Segoe UI", 10, "bold"))
+        self.dl_btn.pack(side="left", padx=(10, 0))
+        self.dl_btn.bind("<Enter>", lambda e: self.dl_btn.config(bg=self._accent_hover))
+        self.dl_btn.bind("<Leave>", lambda e: self.dl_btn.config(bg=self._accent))
+
+        # Vorschau-Karte: Cover + Metadaten
+        card = tk.Frame(frm, bg=self._bg2)
+        card.pack(fill="x", pady=(0, 12))
+        inner = tk.Frame(card, bg=self._bg2)
+        inner.pack(fill="x", padx=14, pady=14)
+        # Platzhalter-Cover immer als festes 200x200-Bild (sonst waechst
+        # das Label in tkinter-Masseneinheiten auf die ganze Karte an)
+        self._placeholder_img = None
+        if PIL_OK:
+            self._placeholder_img = ImageTk.PhotoImage(_placeholder_cover_image())
+        self.cover_label = tk.Label(inner, bg=self._bg2,
+                                    image=self._placeholder_img if self._placeholder_img else "",
+                                    text="" if self._placeholder_img else "\u266a",
+                                    fg=self._fg_dim,
+                                    font=("Segoe UI", 40),
+                                    width=0 if self._placeholder_img else 26,
+                                    height=0 if self._placeholder_img else 9)
+        self.cover_label.pack(side="left")
+        info = tk.Frame(inner, bg=self._bg2)
+        info.pack(side="left", fill="both", expand=True, padx=(16, 0))
+        self.lbl_artist = tk.Label(info, text="Cover & Infos", anchor="w",
+                                   bg=self._bg2, fg=self._fg,
+                                   font=("Segoe UI", 13, "bold"))
+        self.lbl_artist.pack(fill="x")
+        self.lbl_title = tk.Label(info, text="Link einf\u00fcgen, um Vorschau zu laden\n(Track oder Album)",
+                                  anchor="w", bg=self._bg2, fg=self._fg_dim,
+                                  font=("Segoe UI", 10), justify="left")
+        self.lbl_title.pack(fill="x", pady=(4, 10))
+        self.lbl_fmt = tk.Label(info, text="", anchor="w", bg=self._bg2,
+                                fg=self._accent, font=("Segoe UI", 10, "bold"))
+        self.lbl_fmt.pack(fill="x")
 
         self.progress = ttk.Progressbar(frm, mode="determinate", maximum=100)
         self.progress.pack(fill="x", pady=(4, 4))
-        self.status = ttk.Label(frm, text="Bereit.", foreground="#9a9a9a")
+        self.status = ttk.Label(frm, text="Bereit.", foreground=self._fg_dim)
         self.status.pack(anchor="w")
 
         self.bind("<Return>", lambda e: self.start())
+        self.url_var.trace_add("write", self._on_url_change)
 
     def _use_dark_titlebar(self):
         """Stellt die Titelleiste unter Windows 10/11 auf dunkel um (DWM)."""
@@ -558,7 +651,82 @@ class App(tk.Tk):
             pass
 
     def set_status(self, text, busy=True):
-        self.status.config(text=text, foreground="#9a9a9a" if not busy else self._accent)
+        self.status.config(text=text, foreground=self._fg_dim if not busy else self._accent)
+
+    # ---------------- Link-Vorschau (Cover + Metadaten) ----------------
+
+    def _on_url_change(self, *args):
+        """Lädt die Vorschau automatisch kurze Zeit nach der Eingabe."""
+        if self._preview_timer is not None:
+            try:
+                self.after_cancel(self._preview_timer)
+            except ValueError:
+                pass
+            self._preview_timer = None
+        url = self.url_var.get().strip()
+        if not url or url == self._previewed_url:
+            return
+        self._preview_timer = self.after(700, self._load_preview)
+
+    def _load_preview(self):
+        self._preview_timer = None
+        if self._preview_running:
+            return
+        url = self.url_var.get().strip()
+        if not url or "bandcamp.com" not in url:
+            return
+        self._preview_running = True
+        threading.Thread(target=self._preview_worker, args=(url,), daemon=True).start()
+
+    def _preview_worker(self, url):
+        try:
+            if is_album_url(url):
+                self.after(0, lambda: self._show_preview(url, None, "Album",
+                                                         "Album-Link erkannt – es werden alle Tracks geladen.",
+                                                         ""))
+                return
+            session = make_session()
+            info, final_url = get_trackinfo(session, url)
+            meta = track_meta(info)
+            fmt = ""
+            try:
+                _dl_url, fmt, _info = stream_url_for_track(session, final_url)
+            except Exception:
+                pass
+            cover = None
+            if PIL_OK and meta.get("art_id"):
+                data = fetch_cover_bytes(session, meta["art_id"], sizes=(344, 161, 0))
+                if data:
+                    try:
+                        img = Image.open(io.BytesIO(data))
+                        img = img.resize((200, 200), Image.LANCZOS)
+                        # Wichtig: PIL-Bild als Rohdaten zurueckgeben und
+                        # PhotoImage erst im Main-Thread erzeugen
+                        # (Tkinter erlaubt Tk-Objekte nur aus der main loop).
+                        cover = img
+                    except Exception:
+                        cover = None
+            self.after(0, lambda: self._show_preview(
+                url, cover, meta.get("artist") or "Unbekannt",
+                meta.get("title") or "", meta.get("album") or "",
+                ("Format: %s" % fmt.upper()) if fmt else ""))
+        except Exception:
+            pass
+        finally:
+            self._preview_running = False
+
+    def _show_preview(self, url, cover, artist, title, album="", fmt=""):
+        self._previewed_url = url
+        if cover is not None:
+            self._cover_photo = ImageTk.PhotoImage(cover)
+            self.cover_label.config(image=self._cover_photo)
+        else:
+            self._cover_photo = None
+            self.cover_label.config(image=self._placeholder_img or "",
+                                    text="" if self._placeholder_img else "\u266a")
+        self.lbl_artist.config(text=artist)
+        self.lbl_title.config(text=title + (("\n" + album) if album else ""))
+        self.lbl_fmt.config(text=fmt)
 
     def start(self):
         if self.busy:

@@ -62,6 +62,23 @@
 - **Entschieden:** Wir behalten das beste verfügbare Originalformat; keine MP3→FLAC-Konvertierung. Der Downloader verhält sich bereits korrekt.
 - Debug-Dateien (`_probe_*.py`, `_ytiz_bundle.js`, `_site_script.js`, HTML-Dumps) gelöscht; Arbeitsverzeichnis sauber.
 
+## Erledigt (2026-12-24) – EXE-Icon auf offizielles Bandcamp-Logo
+- `bandcamp.ico` durch offizielles Bandcamp-Logo ersetzt (türkis `#1DA0C3`, schräger Balken auf Weiß), 7 Größen (16–256 px), 8.631 Bytes. Altes Icon gesichert: `_tmp\bandcamp.ico.bak`; 1024-px-Vorschau: `_tmp\bandcamp_1024.png`.
+- **Wichtig:** PyInstaller cached die EXE – bei nur geänderter Icon-Datei bleibt die alte EXE stehen (und laufende App-Instanzen sperren sie). Lösung: `build\` + `dist\` löschen bzw. laufende Prozesse beenden, dann clean rebuild.
+- EXE neu gebaut (`dist\bandcamp-downloader.exe`, ~18 MB), alle 7 Icon-Größen per Byte-Abgleich in der EXE verifiziert.
+- Nicht gepusht (wie usual, bis Nutzer es sagt).
+
 ## Offene Punkte
 - Keine. Arbeitsverzeichnis sauber, Release online, alles gepusht.
 - **Nicht getestet:** Multi-Track-Album (Schema identisch zum getesteten 1-Track-Album, sollte funktionieren).
+
+## Erledigt (2026-12-24) – GUI-Umbau: modernes dunkles Design + Cover-Vorschau
+- GUI-Komplettumbau in `bandcamp_downloader.py`: dunkles Farbschema, abgerundete Ecken, Hover-Effekte, größere Fenstergröße, modernes Aussehen.
+- **Live-Vorschau:** Bei Eingabe eines Tracks/Albums werden sofort Cover (200×200), Künstler, Titel+Album und erkannte Formate angezeigt (`_preview_worker` → `self.after(0, ...)` → `_show_preview`).
+- **Thread-Bug fix:** `ImageTk.PhotoImage` darf NUR im Main-Thread erzeugt werden (Sonst `RuntimeError: main thread is not in main loop`, wurde vorher von `except Exception: pass` geschluckt). Fix: `_preview_worker` liefert PIL-Bild (`Image.open(BytesIO(data))`) zurück, `ImageTk.PhotoImage()` entsteht erst in `_show_preview()` im Main-Thread.
+- **Tkinter-Falle:** `tk.Label(width=…, height=…)` rechnet in Zeichen, nicht Pixel. Placeholder-Cover jetzt als festes 200×200-PIL-Bild via `ImageTk.PhotoImage`; Label ohne width/height.
+- **Neue Dependency:** Pillow → `requirements.txt` angepasst; EXE dadurch ~35 MB (vorher ~18 MB).
+- `fetch_cover_bytes()` refaktoriert (gibt Bytes zurück, PIL-Konvertierung im Aufrufer).
+- Verifiziert: `python bandcamp_downloader.py` + Test-Link → Cover, „DJ Selphi / Vida Rápida“, „Format: MP3-128“ erscheinen korrekt; EXE-Start ✓; CLI-Download ✓.
+- **Nur lokal committed, NICHT gepusht** (wie usual, bis Nutzer es sagt).
+- **Wichtig für GUI-Tests:** Nach `after()`-Callback-Tests mit Thread-Workern nicht nur manuell `update()`-loopen – echte `mainloop()` verwenden (`app.after(N, app.quit); app.mainloop()`), sonst werden Worker-Callbacks nie verarbeitet.
