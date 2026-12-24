@@ -37,7 +37,7 @@ except ImportError:
     PIL_OK = False
 
 
-def _placeholder_cover_image(size=(200, 200)):
+def _placeholder_cover_image(size=(280, 280)):
     """Erzeugt ein Platzhalter-Bild (Notensymbol auf dunklem Grund).
 
     So hat das Cover-Feld immer eine feste Pixelgroesse, unabhaengig
@@ -235,7 +235,12 @@ def fetch_audio(session, url, progress_cb=None, dest_path=None, chunk=256 * 1024
     return None
 
 
-def fetch_cover_bytes(session, art_id, sizes=(1200, 638, 344, 161, 0)):
+# Gültige Bandcamp-Bildcodes (getestet): 0 = Original (1600x1600),
+# 10 = 1200, 5 = 700, 2 = 350, 4 = 300, 9 = 210, 7 = 150, 8 = 124, 6/3 = 100.
+# Achtung: 344/638/1200/161 liefern HTTP 404 – diese Codes existieren nicht!
+# Code 1 ist 1600x1600 wie Code 0, hat aber meist deutlich mehr JPEG-Daten
+# (hoehere Qualitaet) -> zuerst probieren, Code 0 als Fallback.
+def fetch_cover_bytes(session, art_id, sizes=(1, 0, 10, 5, 2, 4)):
     """Lädt das Cover-Bild (Bytes); probiert Größen von groß nach klein durch."""
     if not art_id:
         return None
@@ -551,8 +556,8 @@ class App(tk.Tk):
                         troughcolor=self._bg2, bordercolor=self._bg)
         self.configure(bg=self._bg)
         self.title(f"Bandcamp Downloader {__version__}")
-        self.geometry("720x480")
-        self.minsize(620, 440)
+        self.geometry("720x540")
+        self.minsize(620, 500)
         self._use_dark_titlebar()
         self.url_var = tk.StringVar()
         self.busy = False
@@ -594,7 +599,7 @@ class App(tk.Tk):
         card.pack(fill="x", pady=(0, 12))
         inner = tk.Frame(card, bg=self._bg2)
         inner.pack(fill="x", padx=14, pady=14)
-        # Platzhalter-Cover immer als festes 200x200-Bild (sonst waechst
+        # Platzhalter-Cover immer als festes 280x280-Bild (sonst waechst
         # das Label in tkinter-Masseneinheiten auf die ganze Karte an)
         self._placeholder_img = None
         if PIL_OK:
@@ -695,11 +700,12 @@ class App(tk.Tk):
                 pass
             cover = None
             if PIL_OK and meta.get("art_id"):
-                data = fetch_cover_bytes(session, meta["art_id"], sizes=(344, 161, 0))
+                data = fetch_cover_bytes(session, meta["art_id"], sizes=(1, 0, 5))
                 if data:
                     try:
                         img = Image.open(io.BytesIO(data))
-                        img = img.resize((200, 200), Image.LANCZOS)
+                        # Original ist 1600x1600 -> scharf auf 280x280 downsamplen
+                        img = img.resize((280, 280), Image.LANCZOS)
                         # Wichtig: PIL-Bild als Rohdaten zurueckgeben und
                         # PhotoImage erst im Main-Thread erzeugen
                         # (Tkinter erlaubt Tk-Objekte nur aus der main loop).
@@ -779,6 +785,27 @@ class App(tk.Tk):
         messagebox.showerror("Download-Fehler", msg)
 
 
+def _enable_dpi_awareness():
+    """Macht das Fenster DPI-bewusst (nur Windows).
+
+    Ohne DPI-Awareness skaliert Windows das gesamte Fenster bei
+    Bildschirmskalierung >100 % hoch -> das Cover wird unscharf.
+    Mit DPI-Awareness rendert Tk native Pixel -> scharfe Bilder/Text.
+    """
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+        try:
+            # Per-Monitor-v2 (beste Option unter Windows 10/11)
+            ctypes.windll.shcore.SetProcessDpiAwarenessContext(-4)
+        except Exception:
+            # Älteres Windows: klassischer System-DPI-Awareness-Aufruf
+            ctypes.windll.user32.SetProcessDPIAware()
+    except Exception:
+        pass
+
+
 def main():
     if len(sys.argv) > 1:
         # CLI-Modus: bandcamp_downloader.py <url> [zielordner]
@@ -809,6 +836,7 @@ def main():
             except UnicodeEncodeError:
                 print("OK:", p.encode(sys.stdout.encoding, "replace").decode(sys.stdout.encoding))
     else:
+        _enable_dpi_awareness()
         App().mainloop()
 
 

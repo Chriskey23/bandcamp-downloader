@@ -68,6 +68,17 @@
 - EXE neu gebaut (`dist\bandcamp-downloader.exe`, ~18 MB), alle 7 Icon-Größen per Byte-Abgleich in der EXE verifiziert.
 - Nicht gepusht (wie usual, bis Nutzer es sagt).
 
+## Erledigt (2026-12-24) – Cover-Qualität verbessert
+- Nutzerwunsch: schärferes/besseres Cover in der GUI-Vorschau.
+- **Ursache gefunden:** `fetch_cover_bytes()` probierte zuerst Size-Codes 344/638/1200/161 – diese liefern HTTP 404 (existieren nicht!). Gültige Codes: 1 (1600×1600, ~5,6 MB, beste Qualität), 0 (1600×1600, ~1,9 MB), 10 (1200), 5 (700), 2 (350), 4 (300), 9 (210), 7 (150), 8 (124), 6/3 (100).
+- Fixes in `bandcamp_downloader.py`:
+  - Default-Sizes auf `(1, 0, 10, 5, 2, 4)` korrigiert – Code 1 zuerst (3× mehr JPEG-Daten als Code 0 bei gleicher Auflösung).
+  - GUI-Preview nutzt jetzt `sizes=(1, 0, 5)` und resizet 1600×1600 → 280×280 LANCZOS (vorher 200×200 aus Code 0 bzw. 404-Umweg).
+  - Placeholder-Cover auf 280×280 vergrößert; Fenster 720×540 / minsize 620×500 angepasst.
+  - **DPI-Awareness** (neu, `_enable_dpi_awareness()` in `main()`): `SetProcessDpiAwarenessContext(-4)` (Per-Monitor-v2) bzw. Fallback `SetProcessDPIAware()` – bei Windows-Skalierung >100 % rendert Tk native Pixel → scharfe Bilder/Text statt unscharfem Upscaling.
+- Verifiziert: Test-Link `vida-r-pida` → Code 1 direkt, 5.748.554 Bytes, 1600×1600 ✓; GUI-Smoketest mit echter `mainloop()` ohne Fehler ✓. `_test_cover_sizes.py` gelöscht.
+- **Nur lokal committed, NICHT gepusht.** EXE in `dist\` ist noch OHNE diese Änderungen.
+
 ## Offene Punkte
 - Keine. Arbeitsverzeichnis sauber, Release online, alles gepusht.
 - **Nicht getestet:** Multi-Track-Album (Schema identisch zum getesteten 1-Track-Album, sollte funktionieren).
