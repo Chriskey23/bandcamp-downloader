@@ -54,6 +54,14 @@
 - GitHub-Release **v1.2.0** erstellt (Tag `v1.2.0`), EXE als Asset hochgeladen.
 - Alle lokalen Commits (`d1d637d` Übergabe-Workflow, FLAC-Feature, Release-Commits) auf `origin/main` gepusht.
 
+## Erledigt (2026-12-24) – FLAC-Analyse externer Downloader-Seiten (keine Code-Änderung)
+- Nutzerfrage: Wie bekommen bandcampdownloader.app und ytiz.xyz FLAC, wenn Bandcamp nur MP3-128 liefert? Testfall: `https://djselphi.bandcamp.com/track/vida-r-pida`.
+- **Ergebnis:** Der Track existiert bei Bandcamp NUR als mp3-128 (Stream-Token ist formatspezifisch signiert, URL-Tausch `mp3-128`→`flac` ergibt 403). Original-Stream verifiziert: exakt 128 kbps.
+- **ytiz.xyz:** Backend (Flask auf Fly.io, Repo https://github.com/tizerk/ytiz) lädt den besten verfügbaren Stream und konvertiert per FFmpeg. Direkt-Test: `/api/download` + `/api/file_send` → 36,9 MB FLAC (24-bit/44,1 kHz) aus 3,2 MB MP3-128 – nur verlustfreier Wrapper, KEIN Qualitätsgewinn.
+- **bandcampdownloader.app:** Hat gar keine FLAC-Option, nur MP3 128/320 (laut `_site_script.js`).
+- **Entschieden:** Wir behalten das beste verfügbare Originalformat; keine MP3→FLAC-Konvertierung. Der Downloader verhält sich bereits korrekt.
+- Debug-Dateien (`_probe_*.py`, `_ytiz_bundle.js`, `_site_script.js`, HTML-Dumps) gelöscht; Arbeitsverzeichnis sauber.
+
 ## Offene Punkte
 - Keine. Arbeitsverzeichnis sauber, Release online, alles gepusht.
 - **Nicht getestet:** Multi-Track-Album (Schema identisch zum getesteten 1-Track-Album, sollte funktionieren).
