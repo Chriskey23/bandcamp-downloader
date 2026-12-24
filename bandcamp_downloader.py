@@ -387,6 +387,29 @@ def save_config(cfg):
 class App(tk.Tk):
     def __init__(self):
         super().__init__()
+        # Dunkles Farbschema
+        self._bg = "#1e1e1e"
+        self._bg2 = "#2d2d30"
+        self._fg = "#e0e0e0"
+        self._accent = "#4ea1ff"
+        style = ttk.Style(self)
+        try:
+            style.theme_use("clam")
+        except tk.TclError:
+            pass
+        style.configure(".", background=self._bg, foreground=self._fg,
+                        fieldbackground=self._bg2, bordercolor=self._bg,
+                        troughcolor=self._bg2)
+        style.configure("TFrame", background=self._bg)
+        style.configure("TLabel", background=self._bg, foreground=self._fg)
+        style.configure("TEntry", fieldbackground=self._bg2, foreground=self._fg,
+                        insertcolor=self._fg, bordercolor=self._bg2)
+        style.configure("TButton", background=self._bg2, foreground=self._fg,
+                        bordercolor=self._bg)
+        style.map("TButton", background=[("active", "#3f3f46")])
+        style.configure("Horizontal.TProgressbar", background=self._accent,
+                        troughcolor=self._bg2)
+        self.configure(bg=self._bg)
         self.title("Bandcamp Downloader")
         self.geometry("560x240")
         self.resizable(False, False)
@@ -414,7 +437,7 @@ class App(tk.Tk):
 
         self.progress = ttk.Progressbar(frm, mode="determinate", maximum=100)
         self.progress.pack(fill="x", pady=(4, 4))
-        self.status = ttk.Label(frm, text="Bereit.", foreground="gray")
+        self.status = ttk.Label(frm, text="Bereit.", foreground="#9a9a9a")
         self.status.pack(anchor="w")
 
         self.bind("<Return>", lambda e: self.start())
@@ -436,7 +459,7 @@ class App(tk.Tk):
             save_config({"dest_dir": d})
 
     def set_status(self, text, busy=True):
-        self.status.config(text=text, foreground="gray" if not busy else "#005a9e")
+        self.status.config(text=text, foreground="#9a9a9a" if not busy else self._accent)
 
     def start(self):
         if self.busy:
