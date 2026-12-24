@@ -15,7 +15,7 @@
 - Download-Ordner: `Downloads\Bandcamp` (Konstante `DOWNLOAD_DIR`), Format-Präferenz flac > wav > alac > mp3-v0 > mp3-320 > mp3-128.
 
 ## Letzter Commit
-- `b053ab5` – EXE-Icon: offizieller Bandcamp-Logo (mehrstufige ICO, 16-256px) – gepusht.
+- `efc183d` – Redesign-Fixes + STATUS.md – gepusht.
 
 ## Erledigt (2026-12-24)
 - Downloader-Fixes für das Bandcamp-Redesign in `bandcamp_downloader.py`:
@@ -28,5 +28,5 @@
 - `_debug_stat.py` und `_probe.py` (temporäre Debug-Skripte) gelöscht.
 
 ## Offene Punkte
-- [ ] EXE unter `dist\` ist veraltet (vor den Fixes gebaut) – ggf. mit PyInstaller neu bauen (Nutzer-Zustimmung einholen).
-- [ ] Commit der Fixes committen und (auf Rückfrage) pushen.
+- Keine. Alle Fixes committen und gepusht (`efc183d`).
+- EXE unter `dist\` neu gebaut (PyInstaller 6.22.3, Python 3.14.8) und per CLI-Smoketest verifiziert (Paid-Track-Download funktioniert aus der EXE).
