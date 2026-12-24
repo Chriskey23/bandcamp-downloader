@@ -25,6 +25,8 @@ try:
 except ImportError:
     MUTAGEN_OK = False
 
+__version__ = "1.1.0"
+
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
@@ -406,7 +408,7 @@ class App(tk.Tk):
         style.configure("Horizontal.TProgressbar", background=self._accent,
                         troughcolor=self._bg2)
         self.configure(bg=self._bg)
-        self.title("Bandcamp Downloader")
+        self.title(f"Bandcamp Downloader {__version__}")
         self.geometry("560x200")
         self.resizable(False, False)
         self._use_dark_titlebar()
