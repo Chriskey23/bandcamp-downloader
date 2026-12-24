@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
 Bandcamp-Downloader
-Laedt Tracks/Alben von Bandcamp in Originalqualitaet (FLAC > WAV > ALAC > MP3).
-Enhaelt Kernlogik, Tag-Einbetten (mutagen) und tkinter-GUI.
+Lädt Tracks/Alben von Bandcamp in Originalqualität (FLAC > WAV > ALAC > MP3).
+Enthält Kernlogik, Tag-Einbetten (mutagen) und tkinter-GUI.
 """
 import html as html_mod
 import json
@@ -27,7 +27,7 @@ except ImportError:
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/124.0 Safari/537.36")
 
-# Format-Praeferenz (hoechste Qualitaet zuerst)
+# Format-Präferenz (höchste Qualität zuerst)
 FORMAT_PREFERENCE = ["flac", "wav", "alac", "mp3-v0", "mp3-320", "mp3-128"]
 
 EXT_BY_ENC = {
@@ -72,7 +72,7 @@ def get_trackinfo(session, track_url):
 
 
 def _extract_album_name(page_html):
-    """Album-Name aus dem application/ld+json-Block (zuverlaessigste Quelle)."""
+    """Album-Name aus dem application/ld+json-Block (zuverlässigste Quelle)."""
     m = re.search(r'<script type="application/ld\+json">(.*?)</script>', page_html, re.S)
     if not m:
         return ""
@@ -104,7 +104,7 @@ def get_free_download_url(session, track_url):
 
 
 def get_download_urls(session, free_download_url):
-    """Liefert {enc: url} fuer alle angebotenen Downloads."""
+    """Liefert {enc: url} für alle angebotenen Downloads."""
     page = html_mod.unescape(session.get(free_download_url, timeout=30).text)
     urls = {}
     for u in re.findall(r'"url":"(https://[a-z0-9.]+\.bandcamp\.com/download/track\?[^"]+)"', page):
@@ -115,7 +115,7 @@ def get_download_urls(session, free_download_url):
 
 
 def pick_format(download_urls):
-    """Waehlt die beste Qualitaet gemaess FORMAT_PREFERENCE."""
+    """Wählt die beste Qualität gemäß FORMAT_PREFERENCE."""
     for fmt in FORMAT_PREFERENCE:
         if fmt in download_urls:
             return fmt, download_urls[fmt]
@@ -132,7 +132,7 @@ def _is_audio(resp):
 
 def fetch_audio(session, url, progress_cb=None, dest_path=None, chunk=256 * 1024):
     """
-    Laedt eine Audiodatei. Direkt-URL -> oft 403 'Download Expired',
+    Lädt eine Audiodatei. Direkt-URL -> oft 403 'Download Expired',
     dann /statdownload/track-Variante -> retry_url -> echte Audiodaten.
     progress_cb(geladene_bytes, gesamt_bytes_oder_-1)
     """
@@ -189,7 +189,7 @@ def fetch_audio(session, url, progress_cb=None, dest_path=None, chunk=256 * 1024
 
 
 def download_cover(session, art_id, dest_dir):
-    """Cover von f4.bcbits.com/img/<art_id>_<groesse>.jpg; groessen durchprobieren."""
+    """Cover von f4.bcbits.com/img/<art_id>_<größe>.jpg; Größen durchprobieren."""
     if not art_id:
         return None
     for size in (1200, 638, 344, 161, 0):
@@ -271,8 +271,8 @@ def embed_tags(path, meta, cover_path):
 
 def stream_url_for_track(session, track_url):
     """
-    kompletter Ablauf fuer einen Track:
-    gibt (download_url, fmt, info) zurueck; download_url kann None sein
+    kompletter Ablauf für einen Track:
+    gibt (download_url, fmt, info) zurück; download_url kann None sein
     (dann Fallback auf info['current']['file']['mp3-128']).
     """
     info, final_url = get_trackinfo(session, track_url)
@@ -306,13 +306,13 @@ def extension_for(fmt, content_type):
 
 
 def download_track(session, track_url, dest_dir, progress_cb=None):
-    """Laedt einen einzelnen Track herunter. Gibt Pfad zur Datei zurueck."""
+    """Lädt einen einzelnen Track herunter. Gibt Pfad zur Datei zurück."""
     dl_url, fmt, info = stream_url_for_track(session, track_url)
     meta = track_meta(info)
     cover_path = download_cover(session, meta.get("art_id"), dest_dir)
 
     if dl_url:
-        # Endung primaer per Content-Type bestimmen
+        # Endung primär per Content-Type bestimmen
         probe_headers = {}
         ext = None
         # erst laden, dann ext ermitteln: wir schreiben in tmp und benennen um
@@ -334,7 +334,7 @@ def download_track(session, track_url, dest_dir, progress_cb=None):
 
 
 def get_album_track_urls(session, album_url):
-    """Fuer Album-Seiten: Liste von Track-URLs."""
+    """Für Album-Seiten: Liste von Track-URLs."""
     r = session.get(album_url, timeout=30)
     r.raise_for_status()
     text = html_mod.unescape(r.text)
@@ -342,7 +342,7 @@ def get_album_track_urls(session, album_url):
     info, _ = json.JSONDecoder().raw_decode(text[idx + len('data-tralbum="'):])
     tracks = info.get("trackinfo") or []
     if not tracks:
-        raise BandcampError("Album Laedt nichts.")
+        raise BandcampError("Album lädt nichts.")
     base = re.sub(r'/album/[^/]*.*$', '', album_url).rstrip('/')
     urls = []
     for t in tracks:
@@ -410,7 +410,7 @@ class App(tk.Tk):
         row2 = ttk.Frame(frm)
         row2.pack(fill="x", pady=(0, 8))
         ttk.Label(row2, textvariable=self.dest_var_text()).pack(side="left")
-        ttk.Button(row2, text="Ordner waehlen...", command=self.choose_dir).pack(side="right")
+        ttk.Button(row2, text="Ordner wählen...", command=self.choose_dir).pack(side="right")
 
         self.progress = ttk.Progressbar(frm, mode="determinate", maximum=100)
         self.progress.pack(fill="x", pady=(4, 4))
